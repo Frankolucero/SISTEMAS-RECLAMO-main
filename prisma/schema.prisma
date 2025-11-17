@@ -1,0 +1,118 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ... aquí irán los modelos
+
+// prisma/schema.prisma
+
+model User {
+  id        String @id @default(cuid())
+  email     String @unique
+  password  String
+  nombre    String
+  apellido  String  @default("PENDIENTE")
+  telefono  String?
+  foto String? // <-- ¡AÑADE ESTA LÍNEA!
+
+  rol       Role   @default(EXTERNO) 
+  rolSolicitado Role @default(EXTERNO)
+
+  area      Area?  @relation(fields: [areaId], references: [id])
+  areaId    String? // Lo hacemos opcional (string?) porque los Moderadores no tienen área
+
+  isApproved Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  lastLogin  DateTime?
+  asignados  Claim[]  @relation("AsignadoA")
+  createdClaims Claim[]   @relation("CreatedBy")
+
+  activityLogs  ActivityLog[]
+}
+model Claim {
+  id          String     @id @default(cuid())
+  numero      String    @unique
+  descripcion String    @db.Text
+  calle       String
+  altura      String
+  entre       String?
+  calle2      String?
+  barrio      String
+  categoria   String
+  urgencia    Urgencia  @default(Media)
+  estado      Estado    @default(PENDIENTE)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime? // 👈 Hacelo opcional temporalmente
+  asignadoA   User?     @relation("AsignadoA", fields: [asignadoAId], references: [id])
+  asignadoAId String?
+
+  createdBy   User?     @relation("CreatedBy", fields: [createdById], references: [id])
+  createdById String?   // 👈 Hacelo opcional temporalmente
+  activityLogs ActivityLog[] // <-- AÑADE ESTA LÍNEA
+  comentarios Comment[]
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  texto     String   @db.Text
+  claim     Claim    @relation(fields: [claimId], references: [id])
+  claimId   String
+  isAnonimo Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// --- ¡AÑADE ESTE MODELO NUEVO AL FINAL! ---
+model Area {
+  id     String @id @default(cuid())
+  nombre String @unique // Ej: "Luminarias", "Espacios Verdes"
+  
+  // Relación inversa: Un Área puede tener muchos Usuarios
+  usuarios User[]
+}
+
+enum Role {
+  MODERADOR
+  EXTERNO
+}
+
+enum Urgencia {
+  Baja
+  Media
+  Alta
+  Urgente
+}
+
+enum Estado {
+  PENDIENTE
+  ASIGNADO
+  EN_PROCESO
+  RESUELTO
+  CERRADO
+  ELIMINADO // <-- ¡AÑADE ESTA LÍNEA!
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  texto     String   @db.Text // "Descripción sobre lo que se realizó"
+  responsables Json? // Guarda la lista de nombres como un JSON
+  // Para rastrear el cambio de estado
+  estadoAnterior Estado? // El estado en el que estaba
+  estadoNuevo    Estado  // El nuevo estado
+
+  // Quién hizo el cambio
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+
+  // A qué reclamo pertenece
+  claim     Claim    @relation(fields: [claimId], references: [id])
+  claimId   String
+}
